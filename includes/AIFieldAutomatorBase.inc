@@ -668,6 +668,13 @@ abstract class AIFieldAutomatorBase implements
       }
     }
 
+    $offered = [];
+    foreach ($tool_definitions as $definition) {
+      if (!empty($definition['function']['name'])) {
+        $offered[$definition['function']['name']] = TRUE;
+      }
+    }
+
     if (empty($tool_definitions) || !function_exists('ai_get_api_for_model')) {
       $last = end($messages);
       return $this->callAI((string) ($last['content'] ?? ''), $config);
@@ -722,10 +729,19 @@ abstract class AIFieldAutomatorBase implements
       foreach ($result['tool_calls'] as $tool_call) {
         $tool_name = isset($tool_call['name']) ? (string) $tool_call['name'] : '';
         $tool_args = isset($tool_call['arguments']) && is_array($tool_call['arguments']) ? $tool_call['arguments'] : [];
+        // Field generation runs with no approval step, so only read-only
+        // tools offered in this call may run. Content the model read can
+        // name any tool, so the call itself is not trusted.
+        if (!isset($offered[$tool_name]) || !isset($tool_registry[$tool_name]) || ai_tools_is_write_tool($tool_registry[$tool_name])) {
+          $tool_result = json_encode(['error' => 'Tool not available for field generation: ' . $tool_name]);
+        }
+        else {
+          $tool_result = ai_tools_dispatch($tool_name, $tool_args);
+        }
         $messages[] = [
           'role' => 'tool',
           'tool_call_id' => isset($tool_call['id']) ? (string) $tool_call['id'] : '',
-          'content' => ai_tools_dispatch($tool_name, $tool_args),
+          'content' => $tool_result,
         ];
       }
     }
