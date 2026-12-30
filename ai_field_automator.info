@@ -6,6 +6,6 @@ package = AI
 php = 8.2
 configure = admin/config/ai/ai-field-automator
 
-dependencies[] = ai
+dependencies[] = ai (>=1.2.0)
 dependencies[] = field_ui
 dependencies[] = list
